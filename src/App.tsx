@@ -1,103 +1,71 @@
 import { useId } from "react";
 import "./App.css";
-import { ErrorMessage, Field, Form, Formik, type FormikHelpers } from "formik";
-import * as Yup from "yup";
+import { Field, Form, Formik, type FormikHelpers } from "formik";
+import { useMutation } from "@tanstack/react-query";
+import axios from "axios";
 
 interface FormValues {
-  username: string;
-  email: string;
-  deliveryTime: string;
-  restrictions: string[];
-  message: string;
+  title: string;
+  completed: boolean;
 }
 
 const initialValues: FormValues = {
-  username: "John Doe",
-  email: "",
-  deliveryTime: "expressCourier",
-  restrictions: ["vegan", "gluten", "lactose"],
-  message: "Write some notes...",
+  title: "John Doe",
+  completed: false,
 };
-
-const Schema = Yup.object().shape({
-  username: Yup.string()
-    .min(2, "Name must be at least 2 characters")
-    .max(30, "Name is too long")
-    .required("Name is required"),
-  email: Yup.string()
-    .email("Invalid email format")
-    .required("Email is required"),
-});
 
 function App() {
   const fieldId = useId();
+
+  const mutation = useMutation({
+    mutationFn: async (newTodo: FormValues) => {
+      const res = await axios.post(
+        "https://jsonplaceholder.typicode.com/todos",
+        newTodo
+      );
+      return res.data;
+    },
+    onSuccess: () => {
+      console.log("Todo added successfully!");
+    },
+  });
 
   const handleSubmit = (
     values: FormValues,
     actions: FormikHelpers<FormValues>
   ) => {
     console.log("Order data: ", values);
+    mutation.mutate({
+      title: values.title,
+      completed: values.completed,
+    });
     actions.resetForm();
   };
 
   return (
     <>
-      <Formik
-        initialValues={initialValues}
-        onSubmit={handleSubmit}
-        validationSchema={Schema}
-      >
+      <Formik initialValues={initialValues} onSubmit={handleSubmit}>
         <Form>
           <fieldset className="fieldset">
-            <legend>Client Info</legend>
+            <legend>Create new todo</legend>
 
-            <label htmlFor={`${fieldId}-username`}>Name:</label>
-            <Field type="text" name="username" id={`${fieldId}-username`} />
-            <ErrorMessage name="username" component="span" />
-
-            <label htmlFor={`${fieldId}-email`}>Email:</label>
-            <Field type="text" name="email" id={`${fieldId}-email`} />
-            <ErrorMessage name="email" component="span" />
+            <label htmlFor={`${fieldId}-title`}>Title:</label>
+            <Field type="text" name="title" id={`${fieldId}-title`} />
 
             <label>
-              <Field type="radio" name="deliveryTime" value="pickup" />
-              Pickup
+              <Field type="checkbox" name="completed" />
+              Completed
             </label>
-
-            <label>
-              <Field type="radio" name="deliveryTime" value="courier" />
-              Courier
-            </label>
-
-            <label>
-              <Field type="radio" name="deliveryTime" value="expressCourier" />
-              Express Courier
-            </label>
-
-            <label>
-              <Field type="checkbox" name="restrictions" value="vegan" />
-              Vegan
-            </label>
-
-            <label>
-              <Field type="checkbox" name="restrictions" value="gluten" />
-              Gluten
-            </label>
-
-            <label>
-              <Field type="checkbox" name="restrictions" value="lactose" />
-              Lactose
-            </label>
-
-            <label htmlFor="message">Comment or instructions</label>
-            <Field as="textarea" name="message" id="message" rows={5} />
           </fieldset>
-
           <button type="submit" className="submit-btn">
-            Click on me
+            Save
           </button>
         </Form>
       </Formik>
+
+      {mutation.isPending && <div>Adding todo...</div>}
+      {mutation.isError && <div>An error occurred</div>}
+      {mutation.isSuccess && <div>Todo added!</div>}
     </>
   );
 }
